@@ -1,0 +1,47 @@
+name: ops-package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "config/ops.env"
+      - "scripts/fetch-ops-wheel.sh"
+      - "scripts/install-ops.sh"
+      - "systemd/notoryx-ops-demo.service"
+      - ".github/workflows/ops-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ops:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Fetch pinned wheel and check SHA-256
+        run: echo "WHEEL=$(scripts/fetch-ops-wheel.sh "$RUNNER_TEMP/wheels")" >> "$GITHUB_ENV"
+      - name: Wrong checksum is rejected
+        run: |
+          sed 's/^OPS_WHEEL_SHA256=.*/OPS_WHEEL_SHA256=0000/' config/ops.env > "$RUNNER_TEMP/bad.env"
+          if NOTORYX_OPS_ENV="$RUNNER_TEMP/bad.env" scripts/fetch-ops-wheel.sh "$RUNNER_TEMP/bad"; then
+            echo "bad checksum accepted"; exit 1
+          fi
+      - name: Install into a venv
+        run: scripts/install-ops.sh "$WHEEL" "$RUNNER_TEMP/ops"
+      - name: Demo station answers on localhost
+        run: |
+          export NOTORYX_OPS_CONFIG="$RUNNER_TEMP/opsdata/config.toml"
+          "$RUNNER_TEMP/ops/venv/bin/notoryx-ops" run --demo --host 127.0.0.1 --port 8484 > "$RUNNER_TEMP/ops.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8484/; then echo "up after ${i}s"; break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:8484/ || { cat "$RUNNER_TEMP/ops.log"; exit 1; }
+          grep -E '^enabled = false' "$NOTORYX_OPS_CONFIG" | head
+          kill %1

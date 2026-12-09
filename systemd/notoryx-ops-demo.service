@@ -1,0 +1,44 @@
+[Unit]
+Description=NOTORYX Ops demo station (simulated traffic, no radio)
+Documentation=https://github.com/notoryxappdev/Notoryx-OS
+After=network.target
+ConditionPathExists=/opt/notoryx/ops/venv/bin/notoryx-ops
+
+[Service]
+Type=simple
+Environment=NOTORYX_OPS_CONFIG=/var/lib/notoryx-ops/config.toml
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/notoryx/ops/venv/bin/notoryx-ops run --demo --host 127.0.0.1 --port 8484
+Restart=on-failure
+RestartSec=10
+
+# Opt-in only: this unit is installed but never enabled by the image.
+DynamicUser=yes
+StateDirectory=notoryx-ops
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressAllow=localhost
+IPAddressDeny=any
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
