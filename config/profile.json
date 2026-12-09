@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "NOTORYX OS",
+  "branding": {
+    "theme": "BLACKOUT",
+    "palette": {
+      "matte_black": "#080808",
+      "charcoal": "#242424",
+      "gunmetal": "#484848",
+      "steel": "#888888",
+      "frost_white": "#E8E8E8"
+    }
+  },
+  "hardware": {
+    "board": "Raspberry Pi 4 Model B",
+    "architecture": "arm64",
+    "reference_ram_gb": 4,
+    "minimum_ram_gb": 2,
+    "minimum_storage_gb": 32
+  },
+  "dashboard": {
+    "bind": "127.0.0.1",
+    "port": 8788
+  },
+  "default_profile": "gateway",
+  "profiles": {
+    "gateway": {
+      "description": "Headless radio gateway. Dashboard only; radio services stay off until assigned.",
+      "services": ["notoryx-dashboard"],
+      "optional_services": []
+    },
+    "operations": {
+      "description": "Gateway plus NOTORYX Ops for maps, fleet and telemetry.",
+      "services": ["notoryx-dashboard"],
+      "optional_services": ["notoryx-ops-demo"]
+    },
+    "developer": {
+      "description": "Operations plus simulated radios for testing without hardware.",
+      "services": ["notoryx-dashboard"],
+      "optional_services": ["notoryx-ops-demo"]
+    }
+  },
+  "policy": {
+    "cross_protocol_forwarding": false,
+    "external_telemetry_sharing": false,
+    "auto_enable_radio_services": false
+  }
+}
