@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+work/
+deploy/
+dist/
+*.img
+*.img.xz
+*.zip
+*.whl
