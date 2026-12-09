@@ -21,6 +21,8 @@ done
   || fail "dashboard not enabled"
 wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l)
 [ "$wants" -eq 1 ] || fail "only the dashboard may be enabled, found $wants"
+[ -f "$r/etc/systemd/system/notoryx-ops-demo.service" ] || fail "ops demo unit not installed"
+[ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-ops-demo.service" ] && fail "ops demo must not be enabled"
 grep -q '^NOTORYX_SOURCE_COMMIT=test123$' "$r/etc/notoryx/build-info" || fail "build-info commit"
 grep -q '^NOTORYX_HARDWARE_VALIDATED=no$' "$r/etc/notoryx/build-info" || fail "build-info validation flag"
 find "$r/opt/notoryx" -name '__pycache__' | grep -q . && fail "caches copied"

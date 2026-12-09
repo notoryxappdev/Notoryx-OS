@@ -10,6 +10,8 @@ work="${NOTORYX_WORK_DIR:-$repo/work}"
 deploy="$repo/deploy"
 # shellcheck source=image-builder/config
 source "$here/config"
+# shellcheck source=config/ops.env
+source "$repo/config/ops.env"
 
 "$repo/scripts/check-source.sh"
 
@@ -26,6 +28,12 @@ cp -R "$repo/dashboard" "$repo/services" "$repo/config" "$repo/systemd" "$payloa
 cp "$here/install-rootfs.sh" "$payload/image-builder/"
 find "$payload" -name '__pycache__' -prune -exec rm -rf {} +
 chmod +x "$stage/prerun.sh" "$stage/00-install/00-run.sh" "$payload/image-builder/install-rootfs.sh"
+
+# NOTORYX Ops: pinned wheel, checksum checked before it goes into the image.
+mkdir -p "$stage/01-ops/files"
+"$repo/scripts/fetch-ops-wheel.sh" "$stage/01-ops/files" >/dev/null
+cp "$repo/scripts/install-ops.sh" "$stage/01-ops/files/"
+chmod +x "$stage/01-ops/00-run.sh" "$stage/01-ops/01-run-chroot.sh" "$stage/01-ops/files/install-ops.sh"
 
 # Export only the NOTORYX image, not the plain Lite image from stage2.
 touch "$work/pi-gen/stage2/SKIP_IMAGES"
@@ -64,7 +72,7 @@ done
 
 cd "$deploy"
 sha256sum ./*.img.xz | sed 's#  \./#  #' > SHA256SUMS
-python3 - "$source_commit" "$PIGEN_REF" "$PIGEN_COMMIT" "$build_time" <<'PY'
+OPS_VERSION="$OPS_VERSION" OPS_WHEEL_SHA256="$OPS_WHEEL_SHA256" python3 - "$source_commit" "$PIGEN_REF" "$PIGEN_COMMIT" "$build_time" <<'PY'
 import hashlib, json, os, sys
 source_commit, ref, commit, build_time = sys.argv[1:5]
 images = []
@@ -86,6 +94,7 @@ manifest = {
     "workflow_url": (f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
                      if os.environ.get("GITHUB_RUN_ID") else None),
     "hardware_validated": False,
+    "components": {"notoryx_ops": {"version": os.environ.get("OPS_VERSION"), "wheel_sha256": os.environ.get("OPS_WHEEL_SHA256")}},
     "images": images,
 }
 with open("notoryx-os-provenance.json", "w") as fh:

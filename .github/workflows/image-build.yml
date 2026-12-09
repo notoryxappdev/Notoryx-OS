@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - "image-builder/**"
+      - "config/ops.env"
+      - "scripts/*ops*"
       - ".github/workflows/image-build.yml"
   push:
     branches: [main]
@@ -14,6 +16,7 @@ on:
       - "services/**"
       - "systemd/**"
       - "config/**"
+      - "scripts/*ops*"
       - ".github/workflows/image-build.yml"
 
 permissions:
