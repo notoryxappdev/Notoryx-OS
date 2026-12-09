@@ -1,0 +1,70 @@
+name: image-build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "image-builder/**"
+      - ".github/workflows/image-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "image-builder/**"
+      - "dashboard/**"
+      - "services/**"
+      - "systemd/**"
+      - "config/**"
+      - ".github/workflows/image-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Install check tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck xz-utils python3-pytest
+
+      - name: Build image
+        run: image-builder/build.sh
+
+      - name: Verify artifacts before upload
+        run: image-builder/verify-artifacts.sh deploy
+
+      - name: Summary
+        run: |
+          {
+            echo "## NOTORYX OS image (not hardware tested)"
+            echo '```'
+            ls -l deploy
+            cat deploy/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notoryx-os-arm64-unvalidated
+          path: |
+            deploy/*.img.xz
+            deploy/SHA256SUMS
+            deploy/notoryx-os-provenance.json
+            deploy/*.info
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error

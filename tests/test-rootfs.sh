@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Smoke test: install NOTORYX components into a throwaway rootfs and check the result.
+set -euo pipefail
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+mkdir -p "$tmp/root"
+NOTORYX_SOURCE_COMMIT=test123 "$repo/image-builder/install-rootfs.sh" "$tmp/root" >/dev/null
+# Second run must also succeed (idempotent).
+NOTORYX_SOURCE_COMMIT=test123 "$repo/image-builder/install-rootfs.sh" "$tmp/root" >/dev/null
+
+r="$tmp/root"
+for f in opt/notoryx/dashboard/server.py opt/notoryx/services/radio/supervisor.py \
+         etc/notoryx/profile.json etc/notoryx/build-info etc/systemd/system/notoryx-dashboard.service; do
+  [ -f "$r/$f" ] || fail "missing $f"
+done
+[ -d "$r/var/lib/notoryx" ] || fail "missing /var/lib/notoryx"
+[ "$(readlink "$r/etc/systemd/system/multi-user.target.wants/notoryx-dashboard.service")" = /etc/systemd/system/notoryx-dashboard.service ] \
+  || fail "dashboard not enabled"
+wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l)
+[ "$wants" -eq 1 ] || fail "only the dashboard may be enabled, found $wants"
+grep -q '^NOTORYX_SOURCE_COMMIT=test123$' "$r/etc/notoryx/build-info" || fail "build-info commit"
+grep -q '^NOTORYX_HARDWARE_VALIDATED=no$' "$r/etc/notoryx/build-info" || fail "build-info validation flag"
+find "$r/opt/notoryx" -name '__pycache__' | grep -q . && fail "caches copied"
+find "$r/opt/notoryx" -name 'test_*' | grep -q . && fail "tests copied"
+
+# The installed tree must import and serve on its own.
+(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor') || fail "installed modules do not import"
+
+# Safety: refuse empty, missing and the live root.
+"$repo/image-builder/install-rootfs.sh" "" >/dev/null 2>&1 && fail "accepted empty target"
+"$repo/image-builder/install-rootfs.sh" "$tmp/nope" >/dev/null 2>&1 && fail "accepted missing target"
+"$repo/image-builder/install-rootfs.sh" / >/dev/null 2>&1 && fail "accepted /"
+
+# verify-upstream rejects a checkout at the wrong commit.
+git -C "$tmp" init -q up && git -C "$tmp/up" -c user.email=t@t -c user.name=t commit -q --allow-empty -m x
+"$repo/image-builder/verify-upstream.sh" "$tmp/up" >/dev/null 2>&1 && fail "verify-upstream accepted wrong commit"
+
+# verify-artifacts: good set passes, tampered image fails.
+d="$tmp/deploy"; mkdir -p "$d"
+printf 'notoryx test image' | xz -c > "$d/notoryx-os-test-lite.img.xz"
+(cd "$d" && sha256sum notoryx-os-test-lite.img.xz > SHA256SUMS)
+sum=$(cut -d' ' -f1 "$d/SHA256SUMS")
+cat > "$d/notoryx-os-provenance.json" <<JSON
+{"source_commit":"x","pigen_commit":"y","pigen_ref":"z","hardware_validated":false,
+ "images":[{"file":"notoryx-os-test-lite.img.xz","sha256":"$sum"}]}
+JSON
+"$repo/image-builder/verify-artifacts.sh" "$d" >/dev/null || fail "verify-artifacts rejected a good set"
+printf 'tampered' | xz -c > "$d/notoryx-os-test-lite.img.xz"
+"$repo/image-builder/verify-artifacts.sh" "$d" >/dev/null 2>&1 && fail "verify-artifacts accepted a tampered image"
+
+echo "rootfs smoke test passed"
