@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Install NOTORYX OS components into a root filesystem.
+# Usage: install-rootfs.sh <rootfs dir>
+# Used by the pi-gen stage and by tests/test-rootfs.sh. Safe to run more than once.
+set -euo pipefail
+
+src="$(cd "$(dirname "$0")/.." && pwd)"
+target="${1:-}"
+
+if [ -z "$target" ]; then
+  echo "usage: install-rootfs.sh <rootfs dir>" >&2
+  exit 2
+fi
+if [ ! -d "$target" ]; then
+  echo "rootfs directory does not exist: $target" >&2
+  exit 2
+fi
+target="$(cd "$target" && pwd -P)"
+if [ "$target" = "/" ]; then
+  echo "refusing to install into the running system's root (/)" >&2
+  exit 2
+fi
+for need in dashboard/server.py services/radio/contracts.py config/profile.json systemd/notoryx-dashboard.service; do
+  if [ ! -f "$src/$need" ]; then
+    echo "missing source file: $need" >&2
+    exit 1
+  fi
+done
+
+copy_tree() { # copy a Python package without caches or tests
+  local name="$1"
+  rm -rf "${target:?}/opt/notoryx/$name"
+  mkdir -p "$target/opt/notoryx/$name"
+  (cd "$src/$name" && find . -type f -name '*.py' -print0) | while IFS= read -r -d '' f; do
+    mkdir -p "$(dirname "$target/opt/notoryx/$name/$f")"
+    install -m 0644 "$src/$name/$f" "$target/opt/notoryx/$name/$f"
+  done
+}
+
+install -d -m 0755 "$target/opt/notoryx" "$target/etc/notoryx" "$target/var/lib/notoryx" \
+  "$target/etc/systemd/system/multi-user.target.wants"
+copy_tree dashboard
+copy_tree services
+install -m 0644 "$src/config/profile.json" "$target/etc/notoryx/profile.json"
+
+for unit in "$src"/systemd/*.service; do
+  install -m 0644 "$unit" "$target/etc/systemd/system/$(basename "$unit")"
+done
+# Only the dashboard starts at boot. Everything else stays opt-in.
+ln -sfn /etc/systemd/system/notoryx-dashboard.service \
+  "$target/etc/systemd/system/multi-user.target.wants/notoryx-dashboard.service"
+
+commit="${NOTORYX_SOURCE_COMMIT:-$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)}"
+cat > "$target/etc/notoryx/build-info" <<INFO
+NOTORYX_SOURCE_COMMIT=$commit
+NOTORYX_BUILD_TIME=${NOTORYX_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+NOTORYX_HARDWARE_VALIDATED=no
+INFO
+chmod 0644 "$target/etc/notoryx/build-info"
+echo "NOTORYX components installed into $target"

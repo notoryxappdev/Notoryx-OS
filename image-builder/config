@@ -1,0 +1,18 @@
+# Pinned pi-gen upstream. Change all three together after reviewing the new revision.
+PIGEN_REPO=https://github.com/RPi-Distro/pi-gen.git
+PIGEN_REF=2026-12-09-raspios-trixie-arm64
+PIGEN_COMMIT=ac7da68984dee90bee0e581a3dd2af067ec824bd
+
+# Image settings passed to pi-gen.
+IMG_NAME=notoryx-os
+RELEASE=trixie
+TARGET_HOSTNAME=notoryx
+LOCALE_DEFAULT=en_US.UTF-8
+KEYBOARD_KEYMAP=us
+KEYBOARD_LAYOUT="English (US)"
+TIMEZONE_DEFAULT=Etc/UTC
+# No password: the account stays locked until set in Raspberry Pi Imager or the first boot wizard.
+FIRST_USER_NAME=pi
+ENABLE_SSH=0
+DEPLOY_COMPRESSION=xz
+COMPRESSION_LEVEL=6
