@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "image-builder/**"
+      - "bin/**"
       - "config/ops.env"
       - "scripts/*ops*"
       - ".github/workflows/image-build.yml"
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "image-builder/**"
+      - "bin/**"
       - "dashboard/**"
       - "services/**"
       - "systemd/**"

@@ -49,6 +49,8 @@ class Assignments:
                 fh.write("\n")
                 fh.flush()
                 os.fsync(fh.fileno())
+            # Not secret, and the unprivileged radio service and dashboard must read it.
+            os.chmod(tmp, 0o644)
             os.replace(tmp, self.path)
         except BaseException:
             if os.path.exists(tmp):

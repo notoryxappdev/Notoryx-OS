@@ -1,0 +1,3 @@
+#!/bin/sh
+# Assign USB radios to MeshCore or Meshtastic. Run with sudo.
+cd /opt/notoryx && PYTHONPATH=/opt/notoryx exec /usr/bin/python3 -m services.radio.assign "$@"
