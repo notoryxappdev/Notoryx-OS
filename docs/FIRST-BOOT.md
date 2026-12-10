@@ -16,7 +16,14 @@ If you skip customisation, the image starts the Raspberry Pi first boot wizard o
 
 ## Reaching the dashboard
 
-The BLACKOUT dashboard listens on `127.0.0.1:8788` only, so it is never exposed to the network. Open it through an SSH tunnel:
+The dashboard has no password at first, so it stays locked. Set one on the Pi (at least 12 characters):
+
+```bash
+sudo notoryx-dashboard-passwd
+sudo systemctl restart notoryx-dashboard
+```
+
+The BLACKOUT dashboard listens on `127.0.0.1:8788` only, so it is never exposed to the network. Open it through an SSH tunnel and sign in:
 
 ```bash
 ssh -L 8788:127.0.0.1:8788 <user>@<hostname>.local

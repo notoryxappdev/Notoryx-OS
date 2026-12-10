@@ -26,13 +26,20 @@ wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l
 [ -f "$r/etc/systemd/system/notoryx-radio.service" ] || fail "radio unit not installed"
 [ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-radio.service" ] && fail "radio service must not be enabled"
 [ -x "$r/usr/local/sbin/notoryx-radio-assign" ] || fail "radio assign tool not installed"
+[ -x "$r/usr/local/sbin/notoryx-dashboard-passwd" ] || fail "dashboard password tool not installed"
+a="$r/etc/notoryx/dashboard-auth.json"
+[ "$(stat -c %a "$a" 2>/dev/null || stat -f %Lp "$a")" = 600 ] || fail "dashboard auth file must be 0600"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"schema":1,"password":None}, d' "$a" \
+  || fail "image must ship with no dashboard password"
+grep -q '^LoadCredential=dashboard-auth:/etc/notoryx/dashboard-auth.json$' "$r/etc/systemd/system/notoryx-dashboard.service" \
+  || fail "dashboard unit must load the auth credential"
 grep -q '^NOTORYX_SOURCE_COMMIT=test123$' "$r/etc/notoryx/build-info" || fail "build-info commit"
 grep -q '^NOTORYX_HARDWARE_VALIDATED=no$' "$r/etc/notoryx/build-info" || fail "build-info validation flag"
 find "$r/opt/notoryx" -name '__pycache__' | grep -q . && fail "caches copied"
 find "$r/opt/notoryx" -name 'test_*' | grep -q . && fail "tests copied"
 
 # The installed tree must import and serve on its own.
-(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor, services.radio.service, services.radio.assign') || fail "installed modules do not import"
+(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor, services.radio.service, services.radio.assign, dashboard.passwd') || fail "installed modules do not import"
 
 # Safety: refuse empty, missing and the live root.
 "$repo/image-builder/install-rootfs.sh" "" >/dev/null 2>&1 && fail "accepted empty target"
