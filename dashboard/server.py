@@ -34,7 +34,7 @@ header p{margin:2px 0 0;color:var(--steel)}main{display:grid;gap:16px;padding:24
 section{background:var(--charcoal);border:1px solid var(--gunmetal);border-radius:8px;padding:16px 18px}
 h2{margin:0 0 10px;font-size:13px;letter-spacing:.15em;text-transform:uppercase;color:var(--steel)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:var(--steel)}dd{margin:0}
-ul{list-style:none;margin:0;padding:0}li{padding:8px 0;border-top:1px solid var(--gunmetal)}li:first-child{border-top:0}
+ul{list-style:none;margin:0;padding:0}li{padding:8px 0;border-top:1px solid var(--gunmetal);overflow-wrap:anywhere}li:first-child{border-top:0}
 .tag{display:inline-block;padding:0 8px;border:1px solid var(--steel);border-radius:10px;font-size:12px;margin-left:6px}
 .muted{color:var(--steel)}#radio-service{margin:0 0 8px;font-size:13px}
 </style></head><body>
