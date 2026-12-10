@@ -42,6 +42,8 @@ install -d -m 0755 "$target/opt/notoryx" "$target/etc/notoryx" "$target/var/lib/
 copy_tree dashboard
 copy_tree services
 install -m 0644 "$src/config/profile.json" "$target/etc/notoryx/profile.json"
+install -d -m 0755 "$target/usr/local/sbin"
+install -m 0755 "$src/bin/notoryx-radio-assign" "$target/usr/local/sbin/notoryx-radio-assign"
 
 for unit in "$src"/systemd/*.service; do
   install -m 0644 "$unit" "$target/etc/systemd/system/$(basename "$unit")"

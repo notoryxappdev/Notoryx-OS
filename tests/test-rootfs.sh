@@ -23,13 +23,16 @@ wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l
 [ "$wants" -eq 1 ] || fail "only the dashboard may be enabled, found $wants"
 [ -f "$r/etc/systemd/system/notoryx-ops-demo.service" ] || fail "ops demo unit not installed"
 [ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-ops-demo.service" ] && fail "ops demo must not be enabled"
+[ -f "$r/etc/systemd/system/notoryx-radio.service" ] || fail "radio unit not installed"
+[ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-radio.service" ] && fail "radio service must not be enabled"
+[ -x "$r/usr/local/sbin/notoryx-radio-assign" ] || fail "radio assign tool not installed"
 grep -q '^NOTORYX_SOURCE_COMMIT=test123$' "$r/etc/notoryx/build-info" || fail "build-info commit"
 grep -q '^NOTORYX_HARDWARE_VALIDATED=no$' "$r/etc/notoryx/build-info" || fail "build-info validation flag"
 find "$r/opt/notoryx" -name '__pycache__' | grep -q . && fail "caches copied"
 find "$r/opt/notoryx" -name 'test_*' | grep -q . && fail "tests copied"
 
 # The installed tree must import and serve on its own.
-(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor') || fail "installed modules do not import"
+(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor, services.radio.service, services.radio.assign') || fail "installed modules do not import"
 
 # Safety: refuse empty, missing and the live root.
 "$repo/image-builder/install-rootfs.sh" "" >/dev/null 2>&1 && fail "accepted empty target"

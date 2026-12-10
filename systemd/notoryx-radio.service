@@ -1,0 +1,52 @@
+[Unit]
+Description=NOTORYX OS radio service (receive only)
+Documentation=https://github.com/notoryxappdev/Notoryx-OS
+# Not enabled in the image. Assign radios first, then:
+#   sudo systemctl enable --now notoryx-radio
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/notoryx
+Environment=PYTHONPATH=/opt/notoryx
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m services.radio.service --assignments /var/lib/notoryx/radio-assignments.json --status /run/notoryx-radio/status.json
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=notoryx-radio
+RuntimeDirectoryMode=0755
+
+# Unprivileged, USB serial only, no network at all.
+DynamicUser=yes
+SupplementaryGroups=dialout
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-ttyACM rw
+DeviceAllow=char-ttyUSB rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0022
+MemoryMax=96M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

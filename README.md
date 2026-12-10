@@ -11,7 +11,8 @@ Release images: [Notoryx-OS-Releases](https://github.com/notoryxappdev/Notoryx-O
 | Part | Where | Starts at boot |
 | --- | --- | --- |
 | BLACKOUT dashboard | `/opt/notoryx/dashboard`, port 8788 on localhost | Yes |
-| Radio services | `/opt/notoryx/services/radio` | No |
+| Radio service (receive only) | `notoryx-radio.service`, status in `/run/notoryx-radio/status.json` | No (opt-in) |
+| Radio assignment tool | `/usr/local/sbin/notoryx-radio-assign` | |
 | NOTORYX Ops 0.1.33 | `/opt/notoryx/ops/venv`, demo on port 8484 on localhost | No (opt-in) |
 | OS profile | `/etc/notoryx/profile.json` | |
 | Build details | `/etc/notoryx/build-info` | |
@@ -24,10 +25,11 @@ The image has no default password and SSH is off. Set a user, password and SSH k
 flowchart LR
   USB[USB radios] --> D[discover.py<br/>read-only USB scan]
   D --> A[settings.py<br/>operator assignments]
-  A --> MC[MeshCore adapter]
-  A --> MT[Meshtastic adapter]
-  MC --> S[supervisor.py<br/>bounded reconnect]
+  A --> MC[MeshCore USB adapter<br/>receive only]
+  A --> MT[Meshtastic USB adapter<br/>receive only]
+  MC --> S[radio service<br/>bounded reconnect]
   MT --> S
+  S --> ST[status.json]
   D --> API[BLACKOUT dashboard<br/>/health /radios /apps]
   A --> API
   OPS[NOTORYX Ops<br/>opt-in] -.-> API
@@ -35,7 +37,7 @@ flowchart LR
   GW -.-> MT
 ```
 
-Dashed lines are planned work. Live MeshCore and Meshtastic adapters and Gateway are not built yet; the simulator stands in for radios in tests.
+Dashed lines are planned work. The live adapters are built but not yet tested with real radios; the simulator and fake ports stand in for radios in tests.
 
 Rules the code enforces:
 
@@ -43,6 +45,18 @@ Rules the code enforces:
 * A radio gets a protocol only when an operator assigns it. Nothing is guessed from USB IDs.
 * The dashboard is read-only, listens on localhost only and rejects foreign Host headers.
 * Services run as throwaway unprivileged users with a read-only system view.
+
+## Radios
+
+The radio service is off in the image. To use it, assign each USB radio to one protocol, then start the service:
+
+```bash
+sudo notoryx-radio-assign list
+sudo notoryx-radio-assign set /dev/serial/by-id/usb-... meshcore
+sudo systemctl enable --now notoryx-radio
+```
+
+The service only listens. On connect it sends the radio local queries (Meshtastic `want_config`, MeshCore device query and app start) that put nothing on air. It records signal levels, packet types and counts, never message text, and has no network access.
 
 ## Dashboard
 
@@ -103,4 +117,4 @@ Runs shellcheck, Python compile, JSON checks, pytest and the root filesystem smo
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Next up: live MeshCore and Meshtastic adapters, Gateway packaging, secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.
+See [docs/PLAN.md](docs/PLAN.md). Next up: live radio status on the dashboard, Gateway packaging, secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.
