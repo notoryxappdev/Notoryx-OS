@@ -24,7 +24,7 @@ stage="$work/pi-gen/stage-notoryx"
 cp -R "$here/stage-notoryx" "$stage"
 payload="$stage/00-install/files/notoryx"
 mkdir -p "$payload/image-builder"
-cp -R "$repo/dashboard" "$repo/services" "$repo/config" "$repo/systemd" "$payload/"
+cp -R "$repo/bin" "$repo/dashboard" "$repo/services" "$repo/config" "$repo/systemd" "$payload/"
 cp "$here/install-rootfs.sh" "$payload/image-builder/"
 find "$payload" -name '__pycache__' -prune -exec rm -rf {} +
 chmod +x "$stage/prerun.sh" "$stage/00-install/00-run.sh" "$payload/image-builder/install-rootfs.sh"
