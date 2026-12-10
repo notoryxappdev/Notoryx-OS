@@ -43,7 +43,7 @@ Rules the code enforces:
 
 * MeshCore and Meshtastic are separate. Nothing is forwarded between them unless an operator opts in.
 * A radio gets a protocol only when an operator assigns it. Nothing is guessed from USB IDs.
-* The dashboard is read-only, listens on localhost only and rejects foreign Host headers.
+* The dashboard needs a password, is read-only apart from sign in, listens on localhost only, and rejects foreign Host headers and cross-site posts.
 * Services run as throwaway unprivileged users with a read-only system view.
 
 ## Radios
@@ -60,18 +60,30 @@ The service only listens. On connect it sends the radio local queries (Meshtasti
 
 ## Dashboard
 
-Open it through an SSH tunnel:
+The dashboard is locked until you set its password on the Pi:
+
+```bash
+sudo notoryx-dashboard-passwd
+sudo systemctl restart notoryx-dashboard
+```
+
+Then open it through an SSH tunnel and sign in:
 
 ```bash
 ssh -L 8788:127.0.0.1:8788 <user>@notoryx.local
 ```
 
+The password is stored as a scrypt hash in `/etc/notoryx/dashboard-auth.json` (root only). Sessions last up to 12 hours, or 1 hour idle, and end when the dashboard restarts. Five wrong passwords lock sign in for 1 minute, doubling up to 15 minutes.
+
 | Endpoint | Returns |
 | --- | --- |
+| `/login` | Sign in page (POST to sign in, `/logout` to sign out) |
 | `/` | BLACKOUT page |
 | `/health` | Uptime, load, memory, disk, CPU temperature |
 | `/radios` | USB radios and their protocol assignments |
 | `/apps` | NOTORYX Ops and Gateway: not installed, installed or running |
+
+Every endpoint except `/login` needs a signed in session.
 
 To try the Ops demo station on a running Pi:
 

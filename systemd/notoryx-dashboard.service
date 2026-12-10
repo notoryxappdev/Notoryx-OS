@@ -11,6 +11,8 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 -m dashboard.server --bind 127.0.0.1 --port 8788
 Restart=on-failure
 RestartSec=5
+# Root-only password hash, handed to the throwaway service user read-only.
+LoadCredential=dashboard-auth:/etc/notoryx/dashboard-auth.json
 
 # Runs as a throwaway unprivileged user with a read-only view of the system.
 DynamicUser=yes

@@ -44,6 +44,12 @@ copy_tree services
 install -m 0644 "$src/config/profile.json" "$target/etc/notoryx/profile.json"
 install -d -m 0755 "$target/usr/local/sbin"
 install -m 0755 "$src/bin/notoryx-radio-assign" "$target/usr/local/sbin/notoryx-radio-assign"
+install -m 0755 "$src/bin/notoryx-dashboard-passwd" "$target/usr/local/sbin/notoryx-dashboard-passwd"
+# No dashboard password until the operator sets one; the dashboard stays locked.
+if [ ! -f "$target/etc/notoryx/dashboard-auth.json" ]; then
+  printf '{\n  "schema": 1,\n  "password": null\n}\n' > "$target/etc/notoryx/dashboard-auth.json"
+fi
+chmod 0600 "$target/etc/notoryx/dashboard-auth.json"
 
 for unit in "$src"/systemd/*.service; do
   install -m 0644 "$unit" "$target/etc/systemd/system/$(basename "$unit")"
