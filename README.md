@@ -56,7 +56,7 @@ sudo notoryx-radio-assign set /dev/serial/by-id/usb-... meshcore
 sudo systemctl enable --now notoryx-radio
 ```
 
-The service only listens. On connect it sends the radio local queries (Meshtastic `want_config`, MeshCore device query and app start) that put nothing on air. It records signal levels, packet types and counts, never message text, and has no network access.
+The service only listens. On connect it sends the radio local queries (Meshtastic `want_config`, MeshCore device query and app start) that put nothing on air. It records signal levels, packet types and counts, never message text, and has no network access. The dashboard shows each radio's state, packet count, last heard time and last RSSI and SNR while the service runs.
 
 ## Dashboard
 
@@ -117,4 +117,4 @@ Runs shellcheck, Python compile, JSON checks, pytest and the root filesystem smo
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Next up: live radio status on the dashboard, Gateway packaging, secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.
+See [docs/PLAN.md](docs/PLAN.md). Next up: Gateway packaging, secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.

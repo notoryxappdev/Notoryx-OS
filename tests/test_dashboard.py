@@ -81,7 +81,8 @@ def test_radios_join_assignments(server):
     assert by_path["/dev/ttyACM0"]["protocol"] == "meshcore"
     assert by_path["/dev/ttyUSB0"]["protocol"] is None
     assert data["assigned_but_missing"] == [
-        {"key": "/dev/serial/by-id/unplugged-radio", "protocol": "meshtastic", "connected": False}]
+        {"key": "/dev/serial/by-id/unplugged-radio", "protocol": "meshtastic", "connected": False, "live": None}]
+    assert data["service"]["running"] is False
 
 
 def test_apps_endpoint(server):
@@ -118,3 +119,48 @@ def test_health_handles_missing_files(tmp_path):
     snap = health.snapshot(tmp_path / "proc", tmp_path / "sys", str(tmp_path))
     assert snap["memory"] is None and snap["load_average"] is None and snap["cpu_temperature_c"] is None
     assert snap["disk"]["total_bytes"] > 0
+
+
+BOARD_A = "/dev/serial/by-id/usb-Example_Test_Board_A_AAAA0001-if00"
+
+
+def write_live(path, updated_at):
+    path.write_text(json.dumps({"schema": 1, "updated_at": updated_at, "transmit": False, "radios": [{
+        "key": BOARD_A, "protocol": "meshcore", "state": "connected", "attempts": 1, "last_error": None,
+        "frames": 3, "kinds": {"log_rx_data": 2, "device_info": 1}, "last_frame_at": updated_at - 4,
+        "device": {"version": "v1.0.0"},
+        "recent": [{"at": 1, "kind": "log_rx_data", "rssi": -101, "snr": -4.5}, {"at": 2, "kind": "msg_waiting"}],
+    }]}))
+
+
+def test_live_status_joined_into_inventory(fake_host, tmp_path):
+    from dashboard import radio_status
+    sys_root, dev_root = fake_host
+    assign = tmp_path / "a.json"
+    assign.write_text(json.dumps({"schema": 1, "devices": {BOARD_A: "meshcore"}}))
+    status = tmp_path / "status.json"
+    write_live(status, 1000.0)
+    data = radio_status.inventory(sys_root, dev_root, assign, status, now=1005.0)
+    live = {d["key"]: d["live"] for d in data["devices"]}[BOARD_A]
+    assert data["service"]["running"] is True
+    assert live == {"state": "connected", "frames": 3, "last_frame_at": 996.0, "last_rssi": -101,
+                    "last_snr": -4.5, "kinds": {"log_rx_data": 2, "device_info": 1},
+                    "device": {"version": "v1.0.0"}, "last_error": None}
+    # The service stopped writing: report it stopped and do not show old numbers.
+    stale = radio_status.inventory(sys_root, dev_root, assign, status, now=1100.0)
+    assert stale["service"] == {"running": False, "stale": True, "updated_at": 1000.0, "error": None}
+    assert all(d["live"] is None for d in stale["devices"])
+
+
+@pytest.mark.parametrize("content", ["not json", json.dumps({"schema": 9}), json.dumps([1])])
+def test_live_status_bad_file(tmp_path, content):
+    from dashboard import radio_status
+    f = tmp_path / "status.json"
+    f.write_text(content)
+    out = radio_status.live_status(f, now=0)
+    assert out["running"] is False and out["error"]
+
+
+def test_page_shows_radio_service_line(server):
+    body = request(server, "GET", "/")[1]
+    assert b'id="radio-service"' in body and b"receive only" in body
