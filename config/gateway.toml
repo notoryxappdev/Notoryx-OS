@@ -1,0 +1,37 @@
+# NOTORYX Gateway settings for the packaged service (notoryx-gateway.service).
+# Experimental and receive only: nothing is transmitted on any radio, and no
+# messages are forwarded between networks (bridge routes are not configurable
+# yet). Not tested on radio hardware.
+#
+# 1. Uncomment one adapter below and set its port. Prefer the stable
+#    /dev/serial/by-id/... name shown by `notoryx-radio-assign list`.
+# 2. A radio can be used by Gateway or by notoryx-radio, not both.
+# 3. sudo notoryx-gateway-preflight && sudo systemctl enable --now notoryx-gateway
+#
+# Full reference: https://github.com/notoryxappdev/Notoryx-Gateway/blob/main/docs/service.md
+
+[gateway]
+allowed_protocols = ["meshcore", "meshtastic"]
+required_adapters = []
+max_payload_bytes = 65535
+max_seen_entries = 10000
+dedup_ttl_seconds = 3600
+receive_queue_size = 256
+
+[service]
+restart_initial_delay = 1.0
+restart_max_delay = 60.0
+restart_multiplier = 2.0
+drain_timeout = 5.0
+close_timeout = 5.0
+
+# [adapters.meshcore]
+# transport = "serial"          # serial or tcp
+# port = "/dev/serial/by-id/usb-REPLACE_ME-if00"
+# baudrate = 115200
+# node_id = "notoryx-gateway"
+
+# [adapters.meshtastic]
+# transport = "serial"          # serial or tcp (tcp: host = "192.168.1.50")
+# port = "/dev/serial/by-id/usb-REPLACE_ME-if00"
+# node_id = "notoryx-gateway"

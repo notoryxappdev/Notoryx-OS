@@ -35,6 +35,10 @@ Then browse to http://127.0.0.1:8788 on your own computer.
 
 Plug in your radios and open the Radios panel. Each one shows as unassigned until you choose MeshCore or Meshtastic for it. Radio services never start on their own.
 
+## Gateway
+
+NOTORYX Gateway is installed but off, and has no radios set up. It only receives. See the Gateway section of the README to try it with a radio the radio service is not using.
+
 ## Firewall
 
 The firewall is on from the first boot. It lets in SSH, mDNS (so `<hostname>.local` works), DHCP and ICMP, and drops everything else. If you turned SSH on in Imager, it keeps working. See the README for adding rules.

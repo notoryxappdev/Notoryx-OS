@@ -1,0 +1,3 @@
+#!/bin/sh
+# Check /etc/notoryx/gateway.toml before the Gateway service starts.
+cd /opt/notoryx && PYTHONPATH=/opt/notoryx exec /usr/bin/python3 -m services.gateway.preflight "$@"

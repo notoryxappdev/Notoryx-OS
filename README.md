@@ -14,6 +14,7 @@ Release images: [Notoryx-OS-Releases](https://github.com/notoryxappdev/Notoryx-O
 | Radio service (receive only) | `notoryx-radio.service`, status in `/run/notoryx-radio/status.json` | No (opt-in) |
 | Radio assignment tool | `/usr/local/sbin/notoryx-radio-assign` | |
 | NOTORYX Ops 0.1.33 | `/opt/notoryx/ops/venv`, demo on port 8484 on localhost | No (opt-in) |
+| NOTORYX Gateway 0.1.0a3 (receive only, Apache-2.0) | `/opt/notoryx/gateway/venv`, settings in `/etc/notoryx/gateway.toml` | No (opt-in) |
 | Firewall (nftables, incoming default deny) | `/etc/nftables.conf`, extras in `/etc/notoryx/firewall.d/` | Yes |
 | OS profile | `/etc/notoryx/profile.json` | |
 | Build details | `/etc/notoryx/build-info` | |
@@ -34,11 +35,11 @@ flowchart LR
   D --> API[BLACKOUT dashboard<br/>/health /radios /apps]
   A --> API
   OPS[NOTORYX Ops<br/>opt-in] -.-> API
-  GW[NOTORYX Gateway<br/>planned] -.-> MC
-  GW -.-> MT
+  USB --> GW[NOTORYX Gateway<br/>opt-in, receive only]
+  GW --> GH[health.json]
 ```
 
-Dashed lines are planned work. The live adapters are built but not yet tested with real radios; the simulator and fake ports stand in for radios in tests.
+Dashed lines are optional. A radio is read either by the radio service or by Gateway, never both. The live adapters are built but not yet tested with real radios; the simulator and fake ports stand in for radios in tests.
 
 Rules the code enforces:
 
@@ -94,6 +95,22 @@ sudo systemctl start notoryx-ops-demo
 ssh -L 8484:127.0.0.1:8484 <user>@notoryx.local
 ```
 
+## Gateway
+
+[NOTORYX Gateway](https://github.com/notoryxappdev/Notoryx-Gateway) is installed but off. It is experimental and has not been tested with real radios. In this image it only receives: nothing is transmitted and nothing is forwarded between MeshCore and Meshtastic, because bridge routes cannot be set from the settings file yet.
+
+To try it, pick a radio that is not assigned to the radio service, add it to `/etc/notoryx/gateway.toml` (examples are in the file), then:
+
+```bash
+sudo notoryx-gateway-preflight
+sudo systemctl enable --now notoryx-gateway
+/opt/notoryx/gateway/venv/bin/notoryx-gateway health /run/notoryx-gateway/health.json
+```
+
+The preflight refuses a radio already assigned with `notoryx-radio-assign`, two adapters on one radio, and Bluetooth (not supported by the packaged service yet). The service runs as a throwaway unprivileged user with access to USB serial radios and to TCP radios on the local network only; it cannot reach the internet. Logs never contain message payloads (`journalctl -u notoryx-gateway`).
+
+Gateway and its MeshCore and Meshtastic client libraries are pinned: the Gateway wheel by SHA-256 in `config/gateway.env`, the libraries by hash in `config/gateway-requirements.txt`. The image installs them offline from prebuilt wheels.
+
 ## Firewall
 
 The firewall starts at boot and drops incoming traffic except SSH on port 22 (new connections limited to 10 a minute), mDNS for `notoryx.local`, DHCP and the ICMP that networks need. Forwarding is dropped. The dashboard and Ops are localhost only, so they need no opening.
@@ -111,7 +128,7 @@ Images build on GitHub Actions on a native ARM64 runner (`.github/workflows/imag
 
 * `*.img.xz` image
 * `SHA256SUMS`
-* `notoryx-os-provenance.json`: source commit, pi-gen tag and commit, Ops version and checksum, workflow run, and `hardware_validated: false`
+* `notoryx-os-provenance.json`: source commit, pi-gen tag and commit, Ops and Gateway versions and checksums, workflow run, and `hardware_validated: false`
 
 To build yourself you need Linux with Docker:
 
@@ -131,15 +148,16 @@ Runs shellcheck, Python compile, JSON checks, pytest and the root filesystem smo
 
 | Folder | Contents |
 | --- | --- |
-| `config/` | OS profile, pinned Ops release |
+| `config/` | OS profile, firewall, pinned Ops and Gateway releases, Gateway settings |
 | `dashboard/` | BLACKOUT dashboard and its APIs |
 | `services/radio/` | Protocol contracts, USB discovery, assignments, simulator, reconnect supervisor |
+| `services/gateway/` | Gateway preflight checks |
 | `image-builder/` | pi-gen config, NOTORYX stage, rootfs install, artifact checks |
 | `systemd/` | Service units |
-| `scripts/` | Source checks, Ops fetch and install |
+| `scripts/` | Source checks, Ops and Gateway fetch and install |
 | `tests/` | pytest suites and shell smoke tests |
 | `docs/` | Roadmap, first boot, image validation |
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Next up: Gateway packaging, secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.
+See [docs/PLAN.md](docs/PLAN.md). Next up: secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.

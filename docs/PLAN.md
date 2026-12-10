@@ -32,7 +32,7 @@ NOTORYX OS is a headless Raspberry Pi 4 operating system for running MeshCore an
 4. Image builder: pinned pi-gen, custom NOTORYX stage, root filesystem install, systemd units.
 5. Remote ARM64 image builds with checksums and a provenance manifest.
 6. NOTORYX Ops: wheel build, install into the image, opt-in demo service.
-7. NOTORYX Gateway: licensing check, packaging, protocol adapters.
+7. NOTORYX Gateway: Apache-2.0 licence, opt-in packaging, protocol adapters.
 8. Security: first boot setup, key-only SSH, firewall, dashboard sign-in.
 9. Hardware validation on Pi 4 (4 GB and 2 GB) and the first alpha release.
 
