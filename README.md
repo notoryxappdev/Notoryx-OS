@@ -14,6 +14,7 @@ Release images: [Notoryx-OS-Releases](https://github.com/notoryxappdev/Notoryx-O
 | Radio service (receive only) | `notoryx-radio.service`, status in `/run/notoryx-radio/status.json` | No (opt-in) |
 | Radio assignment tool | `/usr/local/sbin/notoryx-radio-assign` | |
 | NOTORYX Ops 0.1.33 | `/opt/notoryx/ops/venv`, demo on port 8484 on localhost | No (opt-in) |
+| Firewall (nftables, incoming default deny) | `/etc/nftables.conf`, extras in `/etc/notoryx/firewall.d/` | Yes |
 | OS profile | `/etc/notoryx/profile.json` | |
 | Build details | `/etc/notoryx/build-info` | |
 
@@ -45,6 +46,7 @@ Rules the code enforces:
 * A radio gets a protocol only when an operator assigns it. Nothing is guessed from USB IDs.
 * The dashboard needs a password, is read-only apart from sign in, listens on localhost only, and rejects foreign Host headers and cross-site posts.
 * Services run as throwaway unprivileged users with a read-only system view.
+* The firewall drops all incoming traffic except SSH (rate limited), mDNS, DHCP and needed ICMP. Forwarding is dropped.
 
 ## Radios
 
@@ -90,6 +92,17 @@ To try the Ops demo station on a running Pi:
 ```bash
 sudo systemctl start notoryx-ops-demo
 ssh -L 8484:127.0.0.1:8484 <user>@notoryx.local
+```
+
+## Firewall
+
+The firewall starts at boot and drops incoming traffic except SSH on port 22 (new connections limited to 10 a minute), mDNS for `notoryx.local`, DHCP and the ICMP that networks need. Forwarding is dropped. The dashboard and Ops are localhost only, so they need no opening.
+
+To open another port, add a rule file and reload:
+
+```bash
+echo 'tcp dport 1883 accept' | sudo tee /etc/notoryx/firewall.d/50-mqtt.nft
+sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
 ```
 
 ## Building

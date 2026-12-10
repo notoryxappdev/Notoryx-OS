@@ -42,6 +42,10 @@ install -d -m 0755 "$target/opt/notoryx" "$target/etc/notoryx" "$target/var/lib/
 copy_tree dashboard
 copy_tree services
 install -m 0644 "$src/config/profile.json" "$target/etc/notoryx/profile.json"
+# Firewall: default deny incoming. Enabled at boot by the image's chroot step.
+install -m 0644 "$src/config/nftables.conf" "$target/etc/nftables.conf"
+install -d -m 0755 "$target/etc/notoryx/firewall.d"
+install -m 0644 "$src/config/firewall.d-README" "$target/etc/notoryx/firewall.d/README"
 install -d -m 0755 "$target/usr/local/sbin"
 install -m 0755 "$src/bin/notoryx-radio-assign" "$target/usr/local/sbin/notoryx-radio-assign"
 install -m 0755 "$src/bin/notoryx-dashboard-passwd" "$target/usr/local/sbin/notoryx-dashboard-passwd"

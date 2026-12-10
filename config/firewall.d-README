@@ -1,0 +1,9 @@
+Extra NOTORYX OS firewall rules.
+
+Files here ending in .nft are included in the input chain of
+/etc/nftables.conf. Put one rule per line, for example:
+
+    tcp dport 1883 accept
+
+Then apply with: sudo systemctl reload nftables
+Check first with: sudo nft -c -f /etc/nftables.conf

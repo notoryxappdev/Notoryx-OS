@@ -17,6 +17,11 @@ for f in opt/notoryx/dashboard/server.py opt/notoryx/services/radio/supervisor.p
   [ -f "$r/$f" ] || fail "missing $f"
 done
 [ -d "$r/var/lib/notoryx" ] || fail "missing /var/lib/notoryx"
+cmp -s "$repo/config/nftables.conf" "$r/etc/nftables.conf" || fail "firewall config not installed"
+[ -f "$r/etc/notoryx/firewall.d/README" ] || fail "firewall.d not installed"
+grep -q 'systemctl enable nftables.service' "$repo/image-builder/stage-notoryx/00-install/01-run-chroot.sh" \
+  || fail "firewall not enabled in the image"
+grep -qx nftables "$repo/image-builder/stage-notoryx/00-install/00-packages" || fail "nftables package missing"
 [ "$(readlink "$r/etc/systemd/system/multi-user.target.wants/notoryx-dashboard.service")" = /etc/systemd/system/notoryx-dashboard.service ] \
   || fail "dashboard not enabled"
 wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l)

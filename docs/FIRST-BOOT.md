@@ -34,3 +34,7 @@ Then browse to http://127.0.0.1:8788 on your own computer.
 ## Radios
 
 Plug in your radios and open the Radios panel. Each one shows as unassigned until you choose MeshCore or Meshtastic for it. Radio services never start on their own.
+
+## Firewall
+
+The firewall is on from the first boot. It lets in SSH, mDNS (so `<hostname>.local` works), DHCP and ICMP, and drops everything else. If you turned SSH on in Imager, it keeps working. See the README for adding rules.
