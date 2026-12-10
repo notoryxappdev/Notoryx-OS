@@ -27,7 +27,7 @@ mkdir -p "$payload/image-builder"
 cp -R "$repo/bin" "$repo/dashboard" "$repo/services" "$repo/config" "$repo/systemd" "$payload/"
 cp "$here/install-rootfs.sh" "$payload/image-builder/"
 find "$payload" -name '__pycache__' -prune -exec rm -rf {} +
-chmod +x "$stage/prerun.sh" "$stage/00-install/00-run.sh" "$payload/image-builder/install-rootfs.sh"
+chmod +x "$stage/prerun.sh" "$stage/00-install/00-run.sh" "$stage/00-install/01-run-chroot.sh" "$payload/image-builder/install-rootfs.sh"
 
 # NOTORYX Ops: pinned wheel, checksum checked before it goes into the image.
 mkdir -p "$stage/01-ops/files"
