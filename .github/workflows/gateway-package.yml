@@ -1,0 +1,106 @@
+name: gateway-package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "config/gateway*"
+      - "scripts/*gateway*"
+      - "services/gateway/**"
+      - "bin/notoryx-gateway-preflight"
+      - "systemd/notoryx-gateway.service"
+      - "image-builder/stage-notoryx/02-gateway/**"
+      - ".github/workflows/gateway-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  gateway:
+    # Same CPU and Python as the image (aarch64, 3.13). Real systemd runs the unit.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Fetch pinned wheel and locked libraries
+        run: scripts/fetch-gateway.sh "$RUNNER_TEMP/gw"
+
+      - name: Wrong wheel checksum is rejected
+        run: |
+          sed 's/^GATEWAY_WHEEL_SHA256=.*/GATEWAY_WHEEL_SHA256=0000/' config/gateway.env > "$RUNNER_TEMP/bad.env"
+          if NOTORYX_GATEWAY_ENV="$RUNNER_TEMP/bad.env" scripts/fetch-gateway.sh "$RUNNER_TEMP/bad1"; then
+            echo "bad wheel checksum accepted"; exit 1
+          fi
+
+      - name: Wrong library hash is rejected
+        run: |
+          python3 - config/gateway-requirements.txt "$RUNNER_TEMP/bad-reqs.txt" <<'PY'
+          import re, sys
+          text = open(sys.argv[1]).read()
+          # Replace every hash of the first pinned library so no file can match.
+          first = re.search(r"^([A-Za-z0-9_.-]+)==", text, re.M).group(1)
+          block = re.search(rf"^{re.escape(first)}==.*?(?=^\S|\Z)", text, re.M | re.S).group(0)
+          text = text.replace(block, re.sub(r"sha256:[0-9a-f]{64}", "sha256:" + "0" * 64, block))
+          open(sys.argv[2], "w").write(text)
+          PY
+          if NOTORYX_GATEWAY_REQUIREMENTS="$RUNNER_TEMP/bad-reqs.txt" scripts/fetch-gateway.sh "$RUNNER_TEMP/bad2"; then
+            echo "bad library hash accepted"; exit 1
+          fi
+
+      - name: Install offline into /opt/notoryx/gateway
+        run: |
+          sudo install -d -o "$USER" /opt/notoryx
+          scripts/install-gateway.sh "$RUNNER_TEMP/gw" /opt/notoryx/gateway
+          /opt/notoryx/gateway/venv/bin/python -m pip list --format=freeze
+          unzip -p "$RUNNER_TEMP"/gw/notoryx_gateway-*.whl '*/METADATA' | grep -x 'License-Expression: Apache-2.0'
+
+      - name: Shipped settings are refused until a radio is added
+        run: |
+          if python3 -m services.gateway.preflight config/gateway.toml --assignments /nonexistent; then
+            echo "empty settings accepted"; exit 1
+          fi
+
+      - name: A radio assigned to notoryx-radio is refused
+        run: |
+          printf '{"schema": 1, "devices": {"/dev/ttyUSB0": "meshcore"}}\n' > "$RUNNER_TEMP/assign.json"
+          { sed '/^# \[adapters/,$d' config/gateway.toml
+            printf '[adapters.meshcore]\ntransport = "serial"\nport = "/dev/ttyUSB0"\nbaudrate = 115200\nnode_id = "notoryx-gateway"\n'
+          } > "$RUNNER_TEMP/serial.toml"
+          grep -A4 '^\[adapters.meshcore\]' "$RUNNER_TEMP/serial.toml"
+          /opt/notoryx/gateway/venv/bin/notoryx-gateway check-config "$RUNNER_TEMP/serial.toml"
+          if python3 -m services.gateway.preflight "$RUNNER_TEMP/serial.toml" --assignments "$RUNNER_TEMP/assign.json"; then
+            echo "conflicting radio accepted"; exit 1
+          fi
+
+      - name: Unit runs under systemd with its sandbox
+        run: |
+          # A Meshtastic TCP radio on localhost that refuses connections: the
+          # service must start, import its libraries inside the sandbox, keep
+          # retrying and write health. No radio hardware is involved.
+          sudo install -d /opt/notoryx/services /etc/notoryx /var/lib/notoryx
+          sudo cp -R services/. /opt/notoryx/services/
+          sudo install -m 0755 bin/notoryx-gateway-preflight /usr/local/sbin/
+          { sed '/^# \[adapters/,$d' config/gateway.toml
+            printf '[adapters.meshtastic]\ntransport = "tcp"\nhost = "127.0.0.1"\nport = 4403\nnode_id = "notoryx-gateway"\n'
+          } | sudo tee /etc/notoryx/gateway.toml >/dev/null
+          sudo install -m 0644 systemd/notoryx-gateway.service /etc/systemd/system/
+          sudo systemd-analyze verify /etc/systemd/system/notoryx-gateway.service || true
+          sudo systemctl daemon-reload
+          sudo systemctl start notoryx-gateway
+          for i in $(seq 1 30); do
+            [ -s /run/notoryx-gateway/health.json ] && break
+            sleep 1
+          done
+          sleep 5
+          sudo journalctl -u notoryx-gateway --no-pager | tail -40
+          systemctl is-active notoryx-gateway
+          systemctl show notoryx-gateway -p NRestarts
+          cat /run/notoryx-gateway/health.json
+          python3 -c 'import json; json.load(open("/run/notoryx-gateway/health.json"))'
+          if sudo journalctl -u notoryx-gateway --no-pager | grep -E 'Traceback|ImportError|ModuleNotFoundError|Permission denied'; then
+            echo "errors in the service log"; exit 1
+          fi
+          sudo systemctl stop notoryx-gateway

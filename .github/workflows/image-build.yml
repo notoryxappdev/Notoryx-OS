@@ -7,7 +7,9 @@ on:
       - "image-builder/**"
       - "bin/**"
       - "config/ops.env"
+      - "config/gateway*"
       - "scripts/*ops*"
+      - "scripts/*gateway*"
       - ".github/workflows/image-build.yml"
   push:
     branches: [main]
@@ -19,6 +21,7 @@ on:
       - "systemd/**"
       - "config/**"
       - "scripts/*ops*"
+      - "scripts/*gateway*"
       - ".github/workflows/image-build.yml"
 
 permissions:

@@ -32,6 +32,19 @@ wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l
 [ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-radio.service" ] && fail "radio service must not be enabled"
 [ -x "$r/usr/local/sbin/notoryx-radio-assign" ] || fail "radio assign tool not installed"
 [ -x "$r/usr/local/sbin/notoryx-dashboard-passwd" ] || fail "dashboard password tool not installed"
+[ -f "$r/etc/systemd/system/notoryx-gateway.service" ] || fail "gateway unit not installed"
+[ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-gateway.service" ] && fail "gateway must not be enabled"
+[ -x "$r/usr/local/sbin/notoryx-gateway-preflight" ] || fail "gateway preflight not installed"
+cmp -s "$repo/config/gateway.toml" "$r/etc/notoryx/gateway.toml" || fail "gateway settings not installed"
+grep -qE '^\[adapters\.' "$r/etc/notoryx/gateway.toml" && fail "image must ship with no Gateway radios configured"
+echo '# operator edit' >> "$r/etc/notoryx/gateway.toml"
+NOTORYX_SOURCE_COMMIT=test123 "$repo/image-builder/install-rootfs.sh" "$r" >/dev/null
+grep -q '^# operator edit$' "$r/etc/notoryx/gateway.toml" || fail "reinstall overwrote the operator's gateway settings"
+grep -q '^ExecStartPre=/usr/local/sbin/notoryx-gateway-preflight ' "$r/etc/systemd/system/notoryx-gateway.service" \
+  || fail "gateway unit must run the preflight"
+grep -q '^IPAddressDeny=any$' "$r/etc/systemd/system/notoryx-gateway.service" || fail "gateway unit must deny internet access"
+[ -f "$repo/image-builder/stage-notoryx/02-gateway/01-run-chroot.sh" ] || fail "gateway image stage missing"
+grep -q 'systemctl enable' "$repo/image-builder/stage-notoryx/02-gateway/01-run-chroot.sh" && fail "gateway stage must not enable the service"
 a="$r/etc/notoryx/dashboard-auth.json"
 [ "$(stat -c %a "$a" 2>/dev/null || stat -f %Lp "$a")" = 600 ] || fail "dashboard auth file must be 0600"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={"schema":1,"password":None}, d' "$a" \
@@ -44,7 +57,7 @@ find "$r/opt/notoryx" -name '__pycache__' | grep -q . && fail "caches copied"
 find "$r/opt/notoryx" -name 'test_*' | grep -q . && fail "tests copied"
 
 # The installed tree must import and serve on its own.
-(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor, services.radio.service, services.radio.assign, dashboard.passwd') || fail "installed modules do not import"
+(cd "$r/opt/notoryx" && PYTHONPATH=. python3 -c 'import dashboard.server, services.radio.supervisor, services.radio.service, services.radio.assign, dashboard.passwd, services.gateway.preflight') || fail "installed modules do not import"
 
 # Safety: refuse empty, missing and the live root.
 "$repo/image-builder/install-rootfs.sh" "" >/dev/null 2>&1 && fail "accepted empty target"

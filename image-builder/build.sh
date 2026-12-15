@@ -12,6 +12,8 @@ deploy="$repo/deploy"
 source "$here/config"
 # shellcheck source=config/ops.env
 source "$repo/config/ops.env"
+# shellcheck source=config/gateway.env
+source "$repo/config/gateway.env"
 
 "$repo/scripts/check-source.sh"
 
@@ -34,6 +36,13 @@ mkdir -p "$stage/01-ops/files"
 "$repo/scripts/fetch-ops-wheel.sh" "$stage/01-ops/files" >/dev/null
 cp "$repo/scripts/install-ops.sh" "$stage/01-ops/files/"
 chmod +x "$stage/01-ops/00-run.sh" "$stage/01-ops/01-run-chroot.sh" "$stage/01-ops/files/install-ops.sh"
+
+# NOTORYX Gateway: pinned wheel plus hash-locked client libraries, installed offline, not enabled.
+mkdir -p "$stage/02-gateway/files"
+"$repo/scripts/fetch-gateway.sh" "$stage/02-gateway/files/gateway" >/dev/null
+cp "$repo/scripts/install-gateway.sh" "$stage/02-gateway/files/"
+chmod +x "$stage/02-gateway/00-run.sh" "$stage/02-gateway/01-run-chroot.sh" "$stage/02-gateway/files/install-gateway.sh"
+gateway_reqs_sha="$(sha256sum "$repo/config/gateway-requirements.txt" | cut -d' ' -f1)"
 
 # Export only the NOTORYX image, not the plain Lite image from stage2.
 touch "$work/pi-gen/stage2/SKIP_IMAGES"
@@ -72,7 +81,8 @@ done
 
 cd "$deploy"
 sha256sum ./*.img.xz | sed 's#  \./#  #' > SHA256SUMS
-OPS_VERSION="$OPS_VERSION" OPS_WHEEL_SHA256="$OPS_WHEEL_SHA256" python3 - "$source_commit" "$PIGEN_REF" "$PIGEN_COMMIT" "$build_time" <<'PY'
+OPS_VERSION="$OPS_VERSION" OPS_WHEEL_SHA256="$OPS_WHEEL_SHA256" \
+GATEWAY_VERSION="$GATEWAY_VERSION" GATEWAY_WHEEL_SHA256="$GATEWAY_WHEEL_SHA256" GATEWAY_REQS_SHA256="$gateway_reqs_sha" python3 - "$source_commit" "$PIGEN_REF" "$PIGEN_COMMIT" "$build_time" <<'PY'
 import hashlib, json, os, sys
 source_commit, ref, commit, build_time = sys.argv[1:5]
 images = []
@@ -94,7 +104,12 @@ manifest = {
     "workflow_url": (f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
                      if os.environ.get("GITHUB_RUN_ID") else None),
     "hardware_validated": False,
-    "components": {"notoryx_ops": {"version": os.environ.get("OPS_VERSION"), "wheel_sha256": os.environ.get("OPS_WHEEL_SHA256")}},
+    "components": {
+        "notoryx_ops": {"version": os.environ.get("OPS_VERSION"), "wheel_sha256": os.environ.get("OPS_WHEEL_SHA256")},
+        "notoryx_gateway": {"version": os.environ.get("GATEWAY_VERSION"), "wheel_sha256": os.environ.get("GATEWAY_WHEEL_SHA256"),
+                            "licence": "Apache-2.0", "requirements_sha256": os.environ.get("GATEWAY_REQS_SHA256"),
+                            "enabled": False},
+    },
     "images": images,
 }
 with open("notoryx-os-provenance.json", "w") as fh:

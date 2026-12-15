@@ -1,0 +1,61 @@
+[Unit]
+Description=NOTORYX Gateway (experimental, receive only)
+Documentation=https://github.com/notoryxappdev/Notoryx-Gateway/blob/main/docs/service.md
+# Not enabled in the image. Edit /etc/notoryx/gateway.toml first, then:
+#   sudo notoryx-gateway-preflight && sudo systemctl enable --now notoryx-gateway
+After=network.target
+ConditionPathExists=/opt/notoryx/gateway/venv/bin/notoryx-gateway
+# Stop retrying after five failed starts in ten minutes (for example a bad settings file).
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/notoryx
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/run/notoryx-gateway
+ExecStartPre=/usr/local/sbin/notoryx-gateway-preflight /etc/notoryx/gateway.toml
+ExecStartPre=/opt/notoryx/gateway/venv/bin/notoryx-gateway check-config /etc/notoryx/gateway.toml
+ExecStart=/opt/notoryx/gateway/venv/bin/notoryx-gateway run /etc/notoryx/gateway.toml --health-file /run/notoryx-gateway/health.json
+Restart=on-failure
+RestartSec=30
+# Exit code 2 is a settings problem: restarting will not fix it.
+RestartPreventExitStatus=2
+RuntimeDirectory=notoryx-gateway
+RuntimeDirectoryMode=0755
+
+# Unprivileged. USB serial radios, plus TCP radios on the local network only.
+DynamicUser=yes
+SupplementaryGroups=dialout
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-ttyACM rw
+DeviceAllow=char-ttyUSB rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost link-local 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0022
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
