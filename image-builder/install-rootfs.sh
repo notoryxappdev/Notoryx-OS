@@ -21,7 +21,7 @@ if [ "$target" = "/" ]; then
   exit 2
 fi
 for need in dashboard/server.py services/radio/contracts.py services/firstboot/core.py config/profile.json \
-            config/sshd-notoryx.conf systemd/notoryx-dashboard.service systemd/notoryx-firstboot.service; do
+            config/sshd-notoryx.conf docs/FIRST-BOOT.md systemd/notoryx-dashboard.service systemd/notoryx-firstboot.service; do
   if [ ! -f "$src/$need" ]; then
     echo "missing source file: $need" >&2
     exit 1
