@@ -1,0 +1,3 @@
+#!/bin/sh
+# NOTORYX OS setup checklist: add an SSH key and set the dashboard password.
+cd /opt/notoryx && PYTHONPATH=/opt/notoryx exec /usr/bin/python3 -m services.firstboot "$@"

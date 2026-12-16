@@ -1,0 +1,3 @@
+#!/bin/sh
+# Remind the operator at login until NOTORYX OS setup is finished.
+exec /usr/local/sbin/notoryx-setup --motd

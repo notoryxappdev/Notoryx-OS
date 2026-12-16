@@ -1,0 +1,39 @@
+[Unit]
+Description=NOTORYX OS first boot: SSH keys, dashboard password and setup status
+Documentation=https://github.com/notoryxappdev/Notoryx-OS/blob/main/docs/FIRST-BOOT.md
+# Raspberry Pi Imager accounts are created by cloud-init's network stage
+# (cloud-init.service before cloud-init 24.3). Do not order this after
+# userconfig.service, the console wizard: it starts after user logins are
+# allowed, so that would be an ordering loop. An account made in the wizard is
+# picked up at the next boot.
+After=local-fs.target cloud-init-network.service cloud-init.service
+RequiresMountsFor=/boot/firmware
+# Keys and the dashboard password must be in place before these start.
+Before=ssh.service notoryx-dashboard.service getty@tty1.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/notoryx
+Environment=PYTHONPATH=/opt/notoryx
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m services.firstboot boot
+# Runs as root: it writes into the operator's ~/.ssh and reads /etc/shadow.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0022
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

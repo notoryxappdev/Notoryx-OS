@@ -25,7 +25,24 @@ grep -qx nftables "$repo/image-builder/stage-notoryx/00-install/00-packages" || 
 [ "$(readlink "$r/etc/systemd/system/multi-user.target.wants/notoryx-dashboard.service")" = /etc/systemd/system/notoryx-dashboard.service ] \
   || fail "dashboard not enabled"
 wants=$(find "$r/etc/systemd/system/multi-user.target.wants" -mindepth 1 | wc -l)
-[ "$wants" -eq 1 ] || fail "only the dashboard may be enabled, found $wants"
+[ "$wants" -eq 2 ] || fail "only the dashboard and first boot may be enabled, found $wants"
+[ "$(readlink "$r/etc/systemd/system/multi-user.target.wants/notoryx-firstboot.service")" = /etc/systemd/system/notoryx-firstboot.service ] \
+  || fail "first boot service not enabled"
+# Secure first boot: key-only SSH rule sorts before cloud-init's 50-cloud-init.conf.
+dropin="$r/etc/ssh/sshd_config.d/10-notoryx.conf"
+[ -f "$dropin" ] || fail "SSH key-only rule not installed"
+for want in "PasswordAuthentication no" "KbdInteractiveAuthentication no" "PermitRootLogin no" "AuthenticationMethods publickey"; do
+  grep -qx "$want" "$dropin" || fail "SSH rule missing: $want"
+done
+[ "$(printf '%s\n' 10-notoryx.conf 50-cloud-init.conf | LC_ALL=C sort | head -1)" = 10-notoryx.conf ] || fail "SSH rule must sort first"
+[ -x "$r/usr/local/sbin/notoryx-setup" ] || fail "notoryx-setup not installed"
+[ -x "$r/etc/update-motd.d/60-notoryx-setup" ] || fail "login reminder not installed"
+[ -f "$r/opt/notoryx/services/firstboot/core.py" ] || fail "first boot module not installed"
+[ -f "$r/opt/notoryx/docs/FIRST-BOOT.md" ] || fail "first boot guide not installed"
+grep -q '^After=.*cloud-init-network.service' "$r/etc/systemd/system/notoryx-firstboot.service" || fail "first boot must wait for Imager accounts"
+grep -q '^After=.*userconfig.service' "$r/etc/systemd/system/notoryx-firstboot.service" && fail "ordering loop with the console wizard"
+grep -q '^Before=.*ssh.service' "$r/etc/systemd/system/notoryx-firstboot.service" || fail "first boot must run before SSH"
+grep -q '^Before=.*notoryx-dashboard.service' "$r/etc/systemd/system/notoryx-firstboot.service" || fail "first boot must run before the dashboard"
 [ -f "$r/etc/systemd/system/notoryx-ops-demo.service" ] || fail "ops demo unit not installed"
 [ -e "$r/etc/systemd/system/multi-user.target.wants/notoryx-ops-demo.service" ] && fail "ops demo must not be enabled"
 [ -f "$r/etc/systemd/system/notoryx-radio.service" ] || fail "radio unit not installed"

@@ -16,10 +16,11 @@ Release images: [Notoryx-OS-Releases](https://github.com/notoryxappdev/Notoryx-O
 | NOTORYX Ops 0.1.33 | `/opt/notoryx/ops/venv`, demo on port 8484 on localhost | No (opt-in) |
 | NOTORYX Gateway 0.1.0a3 (receive only, Apache-2.0) | `/opt/notoryx/gateway/venv`, settings in `/etc/notoryx/gateway.toml` | No (opt-in) |
 | Firewall (nftables, incoming default deny) | `/etc/nftables.conf`, extras in `/etc/notoryx/firewall.d/` | Yes |
+| Secure first boot | `notoryx-firstboot.service`, `sudo notoryx-setup`, key-only SSH in `/etc/ssh/sshd_config.d/10-notoryx.conf` | Yes |
 | OS profile | `/etc/notoryx/profile.json` | |
 | Build details | `/etc/notoryx/build-info` | |
 
-The image has no default password and SSH is off. Set a user, password and SSH key in Raspberry Pi Imager before flashing. See [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md).
+The image has no default password and SSH is off. SSH only accepts keys, never passwords. Add your public key and dashboard password in Raspberry Pi Imager or by dropping two files on the card's boot partition, then finish with `sudo notoryx-setup`. See [docs/FIRST-BOOT.md](docs/FIRST-BOOT.md).
 
 ## How it fits together
 
@@ -45,6 +46,7 @@ Rules the code enforces:
 
 * MeshCore and Meshtastic are separate. Nothing is forwarded between them unless an operator opts in.
 * A radio gets a protocol only when an operator assigns it. Nothing is guessed from USB IDs.
+* SSH accepts keys only. Password, keyboard-interactive and root logins are refused.
 * The dashboard needs a password, is read-only apart from sign in, listens on localhost only, and rejects foreign Host headers and cross-site posts.
 * Services run as throwaway unprivileged users with a read-only system view.
 * The firewall drops all incoming traffic except SSH (rate limited), mDNS, DHCP and needed ICMP. Forwarding is dropped.
@@ -148,10 +150,11 @@ Runs shellcheck, Python compile, JSON checks, pytest and the root filesystem smo
 
 | Folder | Contents |
 | --- | --- |
-| `config/` | OS profile, firewall, pinned Ops and Gateway releases, Gateway settings |
+| `config/` | OS profile, firewall, SSH key-only rule, pinned Ops and Gateway releases, Gateway settings |
 | `dashboard/` | BLACKOUT dashboard and its APIs |
 | `services/radio/` | Protocol contracts, USB discovery, assignments, simulator, reconnect supervisor |
 | `services/gateway/` | Gateway preflight checks |
+| `services/firstboot/` | Secure first boot: key and password import, setup status, `notoryx-setup` |
 | `image-builder/` | pi-gen config, NOTORYX stage, rootfs install, artifact checks |
 | `systemd/` | Service units |
 | `scripts/` | Source checks, Ops and Gateway fetch and install |
@@ -160,4 +163,4 @@ Runs shellcheck, Python compile, JSON checks, pytest and the root filesystem smo
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Next up: secure first boot, then hardware testing on a Pi 4 with 4 GB and 2 GB.
+See [docs/PLAN.md](docs/PLAN.md). Next up: hardware testing on a Pi 4 with 4 GB and 2 GB.

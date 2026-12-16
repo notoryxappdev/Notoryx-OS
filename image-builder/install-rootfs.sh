@@ -20,7 +20,8 @@ if [ "$target" = "/" ]; then
   echo "refusing to install into the running system's root (/)" >&2
   exit 2
 fi
-for need in dashboard/server.py services/radio/contracts.py config/profile.json systemd/notoryx-dashboard.service; do
+for need in dashboard/server.py services/radio/contracts.py services/firstboot/core.py config/profile.json \
+            config/sshd-notoryx.conf docs/FIRST-BOOT.md systemd/notoryx-dashboard.service systemd/notoryx-firstboot.service; do
   if [ ! -f "$src/$need" ]; then
     echo "missing source file: $need" >&2
     exit 1
@@ -50,6 +51,12 @@ install -d -m 0755 "$target/usr/local/sbin"
 install -m 0755 "$src/bin/notoryx-radio-assign" "$target/usr/local/sbin/notoryx-radio-assign"
 install -m 0755 "$src/bin/notoryx-dashboard-passwd" "$target/usr/local/sbin/notoryx-dashboard-passwd"
 install -m 0755 "$src/bin/notoryx-gateway-preflight" "$target/usr/local/sbin/notoryx-gateway-preflight"
+install -m 0755 "$src/bin/notoryx-setup" "$target/usr/local/sbin/notoryx-setup"
+# Secure first boot: SSH takes keys only, and a login reminder until setup is done.
+install -d -m 0755 "$target/etc/ssh/sshd_config.d" "$target/etc/update-motd.d" "$target/opt/notoryx/docs"
+install -m 0644 "$src/config/sshd-notoryx.conf" "$target/etc/ssh/sshd_config.d/10-notoryx.conf"
+install -m 0755 "$src/config/motd-notoryx-setup" "$target/etc/update-motd.d/60-notoryx-setup"
+install -m 0644 "$src/docs/FIRST-BOOT.md" "$target/opt/notoryx/docs/FIRST-BOOT.md"
 # Gateway settings: no radios configured. Keep the operator's file on reinstall.
 if [ ! -f "$target/etc/notoryx/gateway.toml" ]; then
   install -m 0644 "$src/config/gateway.toml" "$target/etc/notoryx/gateway.toml"
@@ -63,9 +70,11 @@ chmod 0600 "$target/etc/notoryx/dashboard-auth.json"
 for unit in "$src"/systemd/*.service; do
   install -m 0644 "$unit" "$target/etc/systemd/system/$(basename "$unit")"
 done
-# Only the dashboard starts at boot. Everything else stays opt-in.
+# Only the dashboard and the first boot checks start at boot. Everything else stays opt-in.
 ln -sfn /etc/systemd/system/notoryx-dashboard.service \
   "$target/etc/systemd/system/multi-user.target.wants/notoryx-dashboard.service"
+ln -sfn /etc/systemd/system/notoryx-firstboot.service \
+  "$target/etc/systemd/system/multi-user.target.wants/notoryx-firstboot.service"
 
 commit="${NOTORYX_SOURCE_COMMIT:-$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)}"
 cat > "$target/etc/notoryx/build-info" <<INFO
