@@ -184,7 +184,7 @@ def test_status_is_published_everywhere(tmp_path):
     assert doc["complete"] is False and doc["operator"] == "alice" and doc["ssh_key_only"] is True
     assert "NOT finished" in (root / core.ISSUE).read_text()
     # Written with CRLF so it reads well on Windows when the card is plugged in.
-    assert "\r\n" in (root / core.STATUS_TXT).read_text(newline="")
+    assert b"\r\n" in (root / core.STATUS_TXT).read_bytes()
 
 
 def test_complete_when_key_password_and_key_only(tmp_path):
